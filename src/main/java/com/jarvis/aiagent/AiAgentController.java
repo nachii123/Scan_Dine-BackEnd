@@ -9,6 +9,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -158,7 +159,8 @@ public class AiAgentController {
                                     mediaType = MediaType.APPLICATION_JSON_VALUE,
                                     schema = @Schema(implementation = ChatResponse.class))),
                     @ApiResponse(responseCode = "400", description = "Invalid request body"),
-                    @ApiResponse(responseCode = "502", description = "OpenRouter API error")
+                    @ApiResponse(responseCode = "502", description = "OpenRouter API error"),
+                    @ApiResponse(responseCode = "500", description = "Restaurant data could not be loaded")
             }
     )
     @PostMapping(value = "/ask", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -187,6 +189,12 @@ public class AiAgentController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(ChatResponse.builder()
                     .message(chatRequest.getMessage()).response(e.getMessage()).build());
+        } catch (DataAccessException e) {
+            log.error("[AiAgent] Could not load restaurant data for {}", chatRequest.getRestaurantId(), e);
+            return ResponseEntity.internalServerError().body(ChatResponse.builder()
+                    .message(chatRequest.getMessage())
+                    .response("Restaurant data is temporarily unavailable")
+                    .build());
         } catch (IOException e) {
             log.error("[AiAgent] Error fetching full response: {}", e.getMessage());
             return ResponseEntity.status(502).body(
