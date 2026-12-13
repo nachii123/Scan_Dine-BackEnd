@@ -3,8 +3,11 @@ package com.example.scan_dineCustomer.service;
 import com.example.scan_dineCustomer.config.CaptainPrincipal;
 import com.example.scan_dineCustomer.entity.Captain;
 import com.example.scan_dineCustomer.entity.Customer;
+import com.example.scan_dineCustomer.entity.Restaurant;
 import com.example.scan_dineCustomer.repo.CaptainRepository;
 import com.example.scan_dineCustomer.repo.CustomerRepository;
+import com.example.scan_dineCustomer.repo.RestaurantRepository;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -18,10 +21,12 @@ import java.util.Optional;
 @Service
 public class CustomerUserDetailsService implements UserDetailsService {
 
+    private final RestaurantRepository restaurantRepository;
     private final CustomerRepository customerRepository;
     private final CaptainRepository captainRepository;
 
-    public CustomerUserDetailsService(CustomerRepository customerRepository, CaptainRepository captainRepository) {
+    public CustomerUserDetailsService(RestaurantRepository restaurantRepository, CustomerRepository customerRepository, CaptainRepository captainRepository) {
+        this.restaurantRepository = restaurantRepository;
         this.customerRepository = customerRepository;
         this.captainRepository = captainRepository;
     }
@@ -47,5 +52,15 @@ public class CustomerUserDetailsService implements UserDetailsService {
         }
 
         throw new UsernameNotFoundException("User not found: " + username);
+    }
+
+    public List<Restaurant> findPopularRest() {
+        try{
+            return restaurantRepository.findPopularResturant();
+
+        }catch (Exception e){
+            throw new RuntimeException(e);
+        }
+
     }
 }

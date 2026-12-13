@@ -30,17 +30,18 @@ import java.io.IOException;
  *
  *   curl -N -X POST http://localhost:8080/dine_in_customer/api/ai/ask/stream \
  *     -H "Content-Type: application/json" \
- *     -d '{"message":"What is the capital of France?"}'
+ *     -d '{"restaurantId":"REST_12345678","message":"What is most ordered here?"}'
  *
  * With conversation history:
  *
  *   curl -N -X POST http://localhost:8080/dine_in_customer/api/ai/ask/stream \
  *     -H "Content-Type: application/json" \
  *     -d '{
- *       "message": "What is its population?",
+ *       "restaurantId": "REST_12345678",
+ *       "message": "What is the price of that item?",
  *       "conversationHistory": [
- *         {"role": "user",      "content": "What is the capital of France?"},
- *         {"role": "assistant", "content": "The capital of France is Paris."}
+ *         {"role": "user",      "content": "What is most ordered here?"},
+ *         {"role": "assistant", "content": "The most ordered available item is ..."}
  *       ]
  *     }'
  *
@@ -48,7 +49,7 @@ import java.io.IOException;
  *
  * Expected SSE output (one line per token):
  *   event: message
- *   data: Paris
+ *   data: The
  *
  *   event: message
  *   data:  is
@@ -82,7 +83,7 @@ public class AiAgentController {
      * Accepts a user question (and optional conversation history) and streams
      * the AI response back token-by-token as Server-Sent Events.
      *
-     * @param chatRequest JSON body with "message" and optional "conversationHistory"
+     * @param chatRequest JSON body with "restaurantId", "message" and optional "conversationHistory"
      * @return SseEmitter that pushes chunks as they arrive from OpenRouter
      */
     @Operation(
@@ -101,11 +102,12 @@ public class AiAgentController {
         log.info("[AiAgent] POST /api/ai/ask/stream — message preview: {}",
                 truncate(chatRequest.getMessage(), 80));
 
-        if (chatRequest.getMessage() == null || chatRequest.getMessage().isBlank()) {
+        if (chatRequest.getMessage() == null || chatRequest.getMessage().isBlank()
+                || chatRequest.getRestaurantId() == null || chatRequest.getRestaurantId().isBlank()) {
             // Return an emitter that immediately sends an error and closes
             SseEmitter errorEmitter = new SseEmitter(0L);
             try {
-                errorEmitter.send(SseEmitter.event().name("error").data("message must not be blank"));
+                errorEmitter.send(SseEmitter.event().name("error").data("message and restaurantId are required"));
             } catch (Exception ignored) { /* noop */ }
             errorEmitter.complete();
             return errorEmitter;
@@ -133,16 +135,16 @@ public class AiAgentController {
      * ---------------------------------------------------------------
      *   curl -X POST http://localhost:8080/dine_in_customer/api/ai/ask \
      *     -H "Content-Type: application/json" \
-     *     -d '{"message":"What is the capital of France?"}'
+     *     -d '{"restaurantId":"REST_12345678","message":"What is most ordered here?"}'
      *
      * Expected response:
      *   {
-     *     "message": "What is the capital of France?",
-     *     "response": "The capital of France is Paris."
+     *     "message": "What is most ordered here?",
+     *     "response": "The most ordered available item is ..."
      *   }
      * ---------------------------------------------------------------
      *
-     * @param chatRequest JSON body with "message" and optional "conversationHistory"
+     * @param chatRequest JSON body with "restaurantId", "message" and optional "conversationHistory"
      * @return {@link ChatResponse} with the full AI answer
      */
     @Operation(
@@ -164,11 +166,12 @@ public class AiAgentController {
         log.info("[AiAgent] POST /api/ai/ask — message preview: {}",
                 truncate(chatRequest.getMessage(), 80));
 
-        if (chatRequest.getMessage() == null || chatRequest.getMessage().isBlank()) {
+        if (chatRequest.getMessage() == null || chatRequest.getMessage().isBlank()
+                || chatRequest.getRestaurantId() == null || chatRequest.getRestaurantId().isBlank()) {
             return ResponseEntity.badRequest().body(
                     ChatResponse.builder()
                             .message(chatRequest.getMessage())
-                            .response("message must not be blank")
+                            .response("message and restaurantId are required")
                             .build()
             );
         }
@@ -181,6 +184,9 @@ public class AiAgentController {
                             .response(fullResponse)
                             .build()
             );
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ChatResponse.builder()
+                    .message(chatRequest.getMessage()).response(e.getMessage()).build());
         } catch (IOException e) {
             log.error("[AiAgent] Error fetching full response: {}", e.getMessage());
             return ResponseEntity.status(502).body(
