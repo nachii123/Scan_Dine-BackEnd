@@ -35,6 +35,10 @@ public class TableReservation {
     @Column(name = "reserved_for", nullable = false)
     private Instant reservedFor;
 
+    /** End of the arrival window; null when only a single time was given. */
+    @Column(name = "reserved_until")
+    private Instant reservedUntil;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ReservationStatus status = ReservationStatus.CONFIRMED;

@@ -25,6 +25,15 @@ public class RestaurantChatContext {
         this.menuItemRepository = menuItemRepository;
     }
 
+    public void requireActive(String restaurantId) {
+        Integer count = restaurantDb.queryForObject(
+                "select count(*) from restaurants.restaurant where id = ? and active = true",
+                Integer.class, restaurantId);
+        if (count == null || count == 0) {
+            throw new IllegalArgumentException("Restaurant not found or inactive");
+        }
+    }
+
     public String load(String restaurantId) {
         List<String> restaurants = restaurantDb.query(
                 "select name, city, address, phone, currency from restaurants.restaurant where id = ? and active = true",

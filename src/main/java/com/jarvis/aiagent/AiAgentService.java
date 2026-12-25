@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -52,6 +53,7 @@ public class AiAgentService {
     private final OpenRouterConfig config;
     private final ObjectMapper objectMapper;
     private final RestaurantChatContext restaurantChatContext;
+    private final ReservationChatFlow reservationChatFlow;
 
     private static final String RESTAURANT_INSTRUCTIONS = """
             You are a restaurant menu assistant. Answer only questions about the selected restaurant and its food.
@@ -107,6 +109,11 @@ public class AiAgentService {
         log.info("[AiAgent] Received blocking chat request, message length={}",
                 chatRequest.getMessage() != null ? chatRequest.getMessage().length() : 0);
 
+        Optional<String> booking = bookingReply(chatRequest);
+        if (booking.isPresent()) {
+            return booking.get();
+        }
+
         String requestBody;
         try {
             requestBody = buildRequestBody(chatRequest);
@@ -114,6 +121,17 @@ public class AiAgentService {
             throw new IOException("Failed to build request body: " + e.getMessage(), e);
         }
 
+        return complete(requestBody);
+    }
+
+    private Optional<String> bookingReply(ChatRequest chatRequest) throws IOException {
+        restaurantChatContext.requireActive(chatRequest.getRestaurantId());
+        return reservationChatFlow.handle(chatRequest,
+                messages -> complete(serializeRequest(messages)));
+    }
+
+    /** Sends a request body to OpenRouter and returns the assembled reply. */
+    private String complete(String requestBody) throws IOException {
         HttpClient httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(15))
                 .build();
@@ -147,6 +165,21 @@ public class AiAgentService {
     // ---------------------------------------------------------------
 
     private void callOpenRouterStream(ChatRequest chatRequest, SseEmitter emitter) {
+        try {
+            Optional<String> booking = bookingReply(chatRequest);
+            if (booking.isPresent()) {
+                emitter.send(SseEmitter.event().name("message").data(booking.get()));
+                emitter.send(SseEmitter.event().name("complete").data(booking.get()));
+                emitter.send(SseEmitter.event().name("done").data("[DONE]"));
+                emitter.complete();
+                return;
+            }
+        } catch (IOException e) {
+            log.error("[AiAgent] Booking request failed: {}", e.getMessage());
+            sendErrorAndComplete(emitter, "AI service is temporarily unavailable");
+            return;
+        }
+
         String requestBody;
         try {
             requestBody = buildRequestBody(chatRequest);
@@ -307,6 +340,10 @@ public class AiAgentService {
         // Append the latest user message
         messages.add(messageEntry("user", chatRequest.getMessage()));
 
+        return serializeRequest(messages);
+    }
+
+    private String serializeRequest(List<Map<String, String>> messages) throws JacksonException {
         Map<String, Object> body = new HashMap<>();
         body.put("model",    config.getDefaultModel());
         body.put("messages", messages);

@@ -11,5 +11,6 @@ public class ReservationRequest {
     private String customerMobile;
     private int partySize;
     private Instant reservedFor;
+    private Instant reservedUntil;
     private String notes;
 }

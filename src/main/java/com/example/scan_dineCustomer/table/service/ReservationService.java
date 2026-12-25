@@ -29,6 +29,10 @@ public class ReservationService {
         if (request.getReservedFor().isBefore(Instant.now())) {
             throw new IllegalArgumentException("Reservation time must be in the future");
         }
+        if (request.getReservedUntil() != null
+                && !request.getReservedUntil().isAfter(request.getReservedFor())) {
+            throw new IllegalArgumentException("reservedUntil must be after reservedFor");
+        }
         Instant conflictWindowStart = request.getReservedFor().minus(RESERVATION_BUFFER);
         Instant conflictWindowEnd = request.getReservedFor().plus(RESERVATION_BUFFER);
         boolean conflict = reservationRepository
@@ -49,6 +53,7 @@ public class ReservationService {
         reservation.setCustomerMobile(request.getCustomerMobile());
         reservation.setPartySize(request.getPartySize());
         reservation.setReservedFor(request.getReservedFor());
+        reservation.setReservedUntil(request.getReservedUntil());
         reservation.setNotes(request.getNotes());
         reservation.setStatus(ReservationStatus.CONFIRMED);
         return ReservationResponse.from(reservationRepository.save(reservation));
