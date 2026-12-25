@@ -14,6 +14,7 @@ public class ReservationResponse {
     private String customerMobile;
     private int partySize;
     private Instant reservedFor;
+    private Instant reservedUntil;
     private ReservationStatus status;
     private String notes;
     private Instant createdAt;
@@ -27,6 +28,7 @@ public class ReservationResponse {
         response.setCustomerMobile(r.getCustomerMobile());
         response.setPartySize(r.getPartySize());
         response.setReservedFor(r.getReservedFor());
+        response.setReservedUntil(r.getReservedUntil());
         response.setStatus(r.getStatus());
         response.setNotes(r.getNotes());
         response.setCreatedAt(r.getCreatedAt());
